@@ -622,6 +622,18 @@ pub mod $modname {
         Ok(())
     }
 
+    unary! {
+        i0e, xkernels::special::i0e, |v: $ty| crate::bessel::i0e(v as f64) as $ty,
+            "Exponentially scaled modified Bessel function `exp(-|x|) I0(x)`; never overflows. Bound: see the kernel.";
+        i1e, xkernels::special::i1e, |v: $ty| crate::bessel::i1e(v as f64) as $ty,
+            "Exponentially scaled modified Bessel function `exp(-|x|) I1(x)`; never overflows, odd in `x`. Bound: see the kernel.";
+    }
+
+    binary! {
+        xlogy, xkernels::special::xlogy, |x: $ty, y: $ty| crate::bessel::xlogy(x, y),
+            "`x * ln(y)`, defined as `0` when `x == 0` and `y` is not NaN (SciPy's `xlogy`). Bound: see the kernel.";
+    }
+
     /// Sine of `pi * x`; `0.506 ULP`.
     #[cfg(feature = "simd")]
     #[inline]

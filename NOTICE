@@ -16,11 +16,16 @@ Upstream projects:
   Copyright (c) 2016 Jorge Aparicio
 - SLEEF: <https://github.com/shibatch/sleef> (Boost Software License 1.0)
   Copyright (c) 2010-2024 Naoki Shibata and contributors
+- SciPy xsf: <https://github.com/scipy/xsf>, commit `39019a4` (BSD-3-Clause)
+  Copyright (c) 2024, SciPy. The `i0e`, `i1e` and `xlogy` kernels (`src/bessel.rs`,
+  `src/f64x/special.rs`, `src/f32x/special.rs`) are translated from xsf; the Chebyshev series
+  inside are Cephes, Copyright 1984, 1985, 1987, 1995, 2000 Stephen L. Moshier.
 
 This crate's own expression is licensed under the terms in `LICENSE-MIT` and
 `LICENSE-APACHE`. The ported files contain material derived from SLEEF and carry
 the Boost Software License 1.0 as well, so the package SPDX expression is
-`(MIT OR Apache-2.0) AND BSL-1.0`. See `THIRD-PARTY-LICENSES` for the per-file
+`(MIT OR Apache-2.0) AND BSL-1.0 AND BSD-3-Clause` (the last for the xsf-derived
+`i0e`/`i1e`/`xlogy` files). See `THIRD-PARTY-LICENSES` for the per-file
 breakdown and the licence texts.
 
 Accuracy
