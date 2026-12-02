@@ -31,6 +31,7 @@
 #![allow(clippy::excessive_precision)]
 #![allow(clippy::approx_constant)]
 
+pub mod bessel;
 pub mod common;
 pub mod constants;
 pub mod doubled;

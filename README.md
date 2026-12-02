@@ -61,6 +61,21 @@ GELU does, with the Abramowitz–Stegun 7.1.26 approximation, and carries an abs
 `gelu` uses the 1.0 ULP `erf`. For `x < 0` the `1 + erf` / `1 + tanh` cancellation sets the
 relative error of both GELU forms, exactly as in a composite evaluation.
 
+`i0e` and `i1e` (exponentially scaled modified Bessel functions of the first kind, orders 0 and 1,
+which never overflow) and `xlogy` (`x * ln(y)`, `0` at `x == 0`) are ported from SciPy's
+[xsf](https://github.com/scipy/xsf) rather than SLEEF, so they are not SLEEF tiers and their bounds
+are stated per function instead:
+
+| function | `f64` bound | `f32` bound | reference | bit-identical across SIMD levels | bit-identical to scalar reference (`bessel`) |
+|---|---|---|---|---|---|
+| `i0e` | 6 ULP (5.2 measured) | 0.5001 ULP | mpmath `besseli(0,x)·exp(-x)` | yes | yes |
+| `i1e` | 8 ULP (6.9 measured) | 0.5001 ULP | mpmath `besseli(1,x)·exp(-x)` | yes | yes |
+| `xlogy` | 1.5 ULP | 1.5 ULP | exact `x·ln(y)`, MPFR | yes | no (tolerance only: platform `ln` vs SLEEF `log`) |
+
+The `f64` Bessel bounds are those of the Cephes Chebyshev series, which are weaker than the SLEEF
+tiers; the `f32` entry points widen to `f64` and so are correctly rounded. `digamma`, the fourth
+function of the issue that asked for these, is not here: see `docs/findings-digamma.md`.
+
 ## Accuracy and speed
 
 Every kernel carries the error bound of the SLEEF accuracy tier it came from (`u05` = 0.5 ULP,
@@ -226,6 +241,11 @@ cargo test --no-default-features
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
+
+`tests/disasm.rs` disassembles the test binary (`objdump`, from binutils) and checks that the
+kernels built at each SIMD level use only that level's register width, in particular that no AVX2
+kernel contains `zmm`. It fails instead of skipping when `CI` is set and `objdump` is missing.
+`tests/data/gen_bessel_reference.py` regenerates the mpmath reference tables of `i0e`/`i1e`.
 
 The ULP suite samples `ELEM_SIMD_MATH_ULP_ITERS` inputs per function (default 1500) at lengths
 below, at and above the SIMD lane width.
