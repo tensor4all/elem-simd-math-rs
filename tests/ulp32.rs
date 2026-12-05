@@ -95,7 +95,10 @@ fn log1p_ulp() {
 /// The uniform sampler never lands on `f32::MAX`, so the tail is checked explicitly.
 #[test]
 fn log1p_large_arguments() {
-    let src = [1e38, f32::MAX, f32::INFINITY];
+    // Tail and ordinary arguments share vectors at every width, and the length leaves a remainder,
+    // so a lane-mixed vector takes the tail branch and the ordinary lanes must still be right.
+    let mixed: [f32; 7] = [0.5, 1e38, -0.25, f32::MAX, 3.0, f32::INFINITY, 1e-10];
+    let src: Vec<f32> = mixed.iter().copied().cycle().take(37).collect();
     let mut out: Vec<MaybeUninit<f32>> = vec![MaybeUninit::uninit(); src.len()];
     ops::log1p(&src, &mut out).expect("length check");
     for (lane, (got, &x)) in read(out).iter().zip(src.iter()).enumerate() {

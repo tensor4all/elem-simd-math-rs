@@ -81,7 +81,20 @@ fn log1p_ulp() {
 /// The uniform sampler never lands on `f64::MAX`, so the tail is checked explicitly.
 #[test]
 fn log1p_large_arguments() {
-    let src = [1e307, 1e308, f64::MAX, f64::INFINITY];
+    // Tail and ordinary arguments share vectors at every width, and the length leaves a remainder,
+    // so a lane-mixed vector takes the tail branch and the ordinary lanes must still be right.
+    let mixed: [f64; 9] = [
+        0.5,
+        1e307,
+        -0.25,
+        1e308,
+        3.0,
+        f64::MAX,
+        1e-10,
+        f64::INFINITY,
+        7.5,
+    ];
+    let src: Vec<f64> = mixed.iter().copied().cycle().take(37).collect();
     let mut out: Vec<MaybeUninit<f64>> = vec![MaybeUninit::uninit(); src.len()];
     ops::log1p(&src, &mut out).expect("length check");
     for (lane, (got, &x)) in read(out).iter().zip(src.iter()).enumerate() {
