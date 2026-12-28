@@ -76,7 +76,7 @@ impl UlpScalar for f64 {
             return 10000.;
         }
         if c2.is_infinite() && d.is_infinite() {
-            return 0.;
+            return if c2 == d { 0. } else { 10000. };
         }
         let prec = c.prec();
         let mut fry = Float::with_val(prec, d);
@@ -117,7 +117,7 @@ impl UlpScalar for f32 {
             return 10000.;
         }
         if c2.is_infinite() && d.is_infinite() {
-            return 0.;
+            return if c2 == d { 0. } else { 10000. };
         }
         let prec = c.prec();
         let mut fry = Float::with_val(prec, d);
