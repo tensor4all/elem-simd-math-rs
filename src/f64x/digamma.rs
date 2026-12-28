@@ -12,7 +12,7 @@ use crate::doubled::f64::square;
 
 /// The digamma function `psi(x) = d/dx ln|Gamma(x)|`, on both half axes.
 ///
-/// The error bound of the returned value is `0.55 ULP` for every `x`, including next to the poles
+/// The error bound of the returned value is `0.53 ULP` for every `x`, including next to the poles
 /// at the non-positive integers and next to the zeros (one at `1.4616...` and one between any two
 /// negative integers).
 ///
@@ -84,7 +84,9 @@ fn log_series<S: Simd>(simd: S, z: DD<S>) -> DD<S> {
     let one = splat(simd, 1.);
     let s = add_as_doubled(-one, m) / add_as_doubled(one, m);
     let s2 = square(s);
-    let p = add_v(DD::splat(simd, LOG_C0), s2.0 * horner(simd, s2.0, &LOG_P));
+    // A quotient is not normalized, so `s2.0` alone is a few ULP away from `s^2`.
+    let w = s2.0 + s2.1;
+    let p = add_v(DD::splat(simd, LOG_C0), w * horner(simd, w, &LOG_P));
     let mut r = mul_v(DD::splat(simd, D_LN2), e.to_float::<F64s<S>>());
     r += scale(s, splat(simd, 2.));
     r += s2 * s * p;

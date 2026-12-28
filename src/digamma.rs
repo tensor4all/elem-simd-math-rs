@@ -23,12 +23,12 @@
 //!   exact, and `H` is a polynomial on `r^2 <= 1/4`. `r` is exact, so the relative error next to a
 //!   negative integer does not grow, from either side.
 //!
-//! The absolute error of that sum is about `2^-65`. It is the *relative* error that is bounded as
-//! long as the result is not small, so a result below [`NEAR_ZERO`] is discarded and
-//! recomputed by [`near_zero`] in 128-bit fixed point, whose absolute error is about `2^-118`.
-//! Double-double would not be enough there: `psi` has `2^e` negative zeros in the binade
-//! `[2^e, 2^(e+1))`, whose nearest `f64` is `2^(e-53)` away at random, so the smallest `|psi(x)|`
-//! over all `f64` is near `2^-53`, reached by terms of size up to `36`.
+//! The absolute error of that sum is about `2^-65` (the polynomials' `f64` tails), which is
+//! `0.03 ULP` of a result of size `2^-8`. A smaller result is discarded and recomputed by
+//! `near_zero` in 128-bit fixed point, with an absolute error below `2^-114`. More double-double
+//! terms would not be enough there: the smallest `|psi(x)|` over all `f64` is `4.2e-17`, about
+//! `2^-54`, and for large `|x|` it is what remains of terms of size up to `36`, so a relative
+//! error of `2^-54` needs them to `2^-113`.
 
 /// Results smaller than this are recomputed by [`near_zero`].
 pub(crate) const NEAR_ZERO: f64 = 1.0 / 256.0;
@@ -211,7 +211,9 @@ fn log_series(z: Dd) -> Dd {
     let m = f64::from_bits(z.0.to_bits().wrapping_sub((e << 52) as u64));
     let s = div(two_sum(-1.0, m), two_sum(1.0, m));
     let s2 = square(s);
-    let p = add_v(LOG_C0, s2.0 * horner(s2.0, &LOG_P));
+    // A quotient is not normalized, so `s2.0` alone is a few ULP away from `s^2`.
+    let w = s2.0 + s2.1;
+    let p = add_v(LOG_C0, w * horner(w, &LOG_P));
     let mut r = mul_v(crate::constants::D_LN2, e as f64);
     r = add(r, (s.0 * 2.0, s.1 * 2.0));
     r = add(r, mul(mul(s2, s), p));
@@ -404,8 +406,8 @@ fn psi_q121(mut a: u64, q: u32) -> i128 {
 
 /// `digamma(x)` next to one of its zeros, where `|digamma(x)|` is below about [`NEAR_ZERO`].
 ///
-/// Such an `x` is either near `1.4616` or in `(-2^52, -0.5)`. The absolute error is about
-/// `2^-118` and does not depend on how close the zero is.
+/// Such an `x` is either near `1.4616` or in `(-2^52, -0.5)`. The absolute error is below
+/// `2^-114` and does not depend on how close the zero is.
 // Out of line and cold: about one lane in a few hundred gets here on ordinary input.
 #[cold]
 #[inline(never)]

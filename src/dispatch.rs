@@ -628,7 +628,7 @@ pub mod $modname {
         i1e, xkernels::special::i1e, |v: $ty| crate::bessel::i1e(v as f64) as $ty,
             "Exponentially scaled modified Bessel function `exp(-|x|) I1(x)`; never overflows, odd in `x`. Bound: see the kernel.";
         digamma, xkernels::digamma::digamma, |v: $ty| crate::digamma::digamma(v as f64) as $ty,
-            "Digamma function `d/dx ln|Gamma(x)|` on both half axes; `0.55 ULP` for `f64`, `0.5001 ULP` for `f32`, next to poles and zeros included. NaN at the negative integers.";
+            "Digamma function `d/dx ln|Gamma(x)|` on both half axes; `0.53 ULP` for `f64`, `0.5001 ULP` for `f32`, next to poles and zeros included. NaN at the negative integers.";
     }
 
     binary! {

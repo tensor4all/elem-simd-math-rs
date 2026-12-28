@@ -97,6 +97,18 @@ macro_rules! paste_probes {
         probe!(probe_sse2_f32_i0e, $tok, f32, unary32!(f32x::special::i0e));
         probe!(probe_sse2_f32_i1e, $tok, f32, unary32!(f32x::special::i1e));
         probe!(probe_sse2_f32_xlogy, $tok, f32, f32x::special::xlogy);
+        probe!(
+            probe_sse2_f64_digamma,
+            $tok,
+            f64,
+            unary64!(f64x::digamma::digamma)
+        );
+        probe!(
+            probe_sse2_f32_digamma,
+            $tok,
+            f32,
+            unary32!(f32x::digamma::digamma)
+        );
         probe!(probe_sse2_f64_exp, $tok, f64, unary64!(f64x::u10::exp));
     };
     ($tok:ty, sse4_2) => {
@@ -126,6 +138,18 @@ macro_rules! paste_probes {
             unary32!(f32x::special::i1e)
         );
         probe!(probe_sse4_2_f32_xlogy, $tok, f32, f32x::special::xlogy);
+        probe!(
+            probe_sse4_2_f64_digamma,
+            $tok,
+            f64,
+            unary64!(f64x::digamma::digamma)
+        );
+        probe!(
+            probe_sse4_2_f32_digamma,
+            $tok,
+            f32,
+            unary32!(f32x::digamma::digamma)
+        );
         probe!(probe_sse4_2_f64_exp, $tok, f64, unary64!(f64x::u10::exp));
     };
     ($tok:ty, avx2) => {
@@ -135,6 +159,18 @@ macro_rules! paste_probes {
         probe!(probe_avx2_f32_i0e, $tok, f32, unary32!(f32x::special::i0e));
         probe!(probe_avx2_f32_i1e, $tok, f32, unary32!(f32x::special::i1e));
         probe!(probe_avx2_f32_xlogy, $tok, f32, f32x::special::xlogy);
+        probe!(
+            probe_avx2_f64_digamma,
+            $tok,
+            f64,
+            unary64!(f64x::digamma::digamma)
+        );
+        probe!(
+            probe_avx2_f32_digamma,
+            $tok,
+            f32,
+            unary32!(f32x::digamma::digamma)
+        );
         probe!(probe_avx2_f64_exp, $tok, f64, unary64!(f64x::u10::exp));
     };
     ($tok:ty, avx512) => {
@@ -164,6 +200,18 @@ macro_rules! paste_probes {
             unary32!(f32x::special::i1e)
         );
         probe!(probe_avx512_f32_xlogy, $tok, f32, f32x::special::xlogy);
+        probe!(
+            probe_avx512_f64_digamma,
+            $tok,
+            f64,
+            unary64!(f64x::digamma::digamma)
+        );
+        probe!(
+            probe_avx512_f32_digamma,
+            $tok,
+            f32,
+            unary32!(f32x::digamma::digamma)
+        );
         probe!(probe_avx512_f64_exp, $tok, f64, unary64!(f64x::u10::exp));
     };
 }
@@ -186,6 +234,8 @@ fn keep_probes_alive() {
         probe_sse2_f32_i0e,
         probe_sse2_f32_i1e,
         probe_sse2_f32_xlogy,
+        probe_sse2_f64_digamma,
+        probe_sse2_f32_digamma,
         probe_sse2_f64_exp,
         probe_sse4_2_f64_i0e,
         probe_sse4_2_f64_i1e,
@@ -193,6 +243,8 @@ fn keep_probes_alive() {
         probe_sse4_2_f32_i0e,
         probe_sse4_2_f32_i1e,
         probe_sse4_2_f32_xlogy,
+        probe_sse4_2_f64_digamma,
+        probe_sse4_2_f32_digamma,
         probe_sse4_2_f64_exp,
         probe_avx2_f64_i0e,
         probe_avx2_f64_i1e,
@@ -200,6 +252,8 @@ fn keep_probes_alive() {
         probe_avx2_f32_i0e,
         probe_avx2_f32_i1e,
         probe_avx2_f32_xlogy,
+        probe_avx2_f64_digamma,
+        probe_avx2_f32_digamma,
         probe_avx2_f64_exp,
         probe_avx512_f64_i0e,
         probe_avx512_f64_i1e,
@@ -207,6 +261,8 @@ fn keep_probes_alive() {
         probe_avx512_f32_i0e,
         probe_avx512_f32_i1e,
         probe_avx512_f32_xlogy,
+        probe_avx512_f64_digamma,
+        probe_avx512_f32_digamma,
         probe_avx512_f64_exp
     );
 }
@@ -316,6 +372,8 @@ fn kernels_use_only_their_levels_register_width() {
         "f32_i0e",
         "f32_i1e",
         "f32_xlogy",
+        "f64_digamma",
+        "f32_digamma",
         "f64_exp",
     ];
     let mut failures = Vec::new();

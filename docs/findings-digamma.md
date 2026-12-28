@@ -1,10 +1,60 @@
-# Open finding: `digamma` needs a design decision before it can ship
+# `digamma`: why it is not a port, and how its bound holds for `x < 0`
 
-Recorded 2026-12-02. Status: **open — not shipped**. Raised by `tensor4all/elem-simd-math-rs#17`,
-which asked for `digamma`, `i0e`, `i1e` and `xlogy`; the last three are in the same change as this
-file, `digamma` is not. Tracked in `tensor4all/elem-simd-math-rs#18`.
+Opened 2026-12-02 by `tensor4all/elem-simd-math-rs#17`, resolved 2026-12-28 by
+`tensor4all/elem-simd-math-rs#18`. Status: **shipped with option 3 below**, a different algorithm on
+the negative axis, by maintainer decision of 2026-12-17. The second half of this file is the original
+finding about the xsf algorithm, kept because it is the reason for the choice.
 
-## Why it is held back
+## The algorithm
+
+Source: `src/digamma.rs` (constants, scalar reference, near-zero evaluation) and
+`src/f64x/digamma.rs` (kernel). With `y = |x|` and the exact `r = x - rint(x)`:
+
+| part | formula | arithmetic |
+|---|---|---|
+| `y >= 8` | `ψ(z + 1/2) = ln z + 1/(24 z²) + ...`, `z = y - 1/2` | double-double, `f64` polynomial tails |
+| `y < 8` | `ψ(y) = ψ(y + 8) - Σ_{i<8} 1/(y + i)`, the sum as one quotient with positive coefficients | double-double |
+| `x < 0` | `ψ(-y) = ψ(y) + 1/y - π cot(π r)`, `π cot(π r) = (1 - 3r²)/(r(1 - r²)) + r H(r²)` | double-double |
+| result below `2^-8` | the same reflection as `(ψ(1 + y) sin πr - π cos πr) / sin πr` | 128-bit fixed point, per lane |
+
+* **Poles.** `r` is exact and the poles of the cotangent at `0` and `±1` are divided out exactly, so
+  the relative error is the same at every distance from a negative integer and on both sides.
+* **Zeros.** The first three rows have an absolute error of about `2^-65`, which is `0.03 ULP` at
+  `|ψ| = 2^-8`. Below that the last row takes over, with an absolute error below `2^-114`.
+
+Double-double alone does not reach the family's bar. An exhaustive search over the `f64` neighbours of
+every negative zero with `|x| >= 16` (by zero up to `2^26`, by fractional part above, where there are
+fewer of those than zeros) finds `|ψ| = 1.32e-16` at `x = -2977.8808777877402`. Of the 17 zeros nearest the
+origin, the closest input is `4.19e-17` from zero, at the one near `-5.667`. With terms of size up to
+`36`, a relative error of `2^-54` there needs them to an absolute `2^-113`. The fixed-point result still has a
+relative error below `2^-59` at the worst of these inputs. The hard inputs of that search are in
+`tests/digamma.rs`.
+
+## Measured accuracy
+
+Against `mpfr_digamma` at 96 bits or more. The asserted bounds are `0.53 ULP` (`f64`) and `0.5001 ULP` (`f32`).
+
+| inputs | samples | `f64` max ULP |
+|---|---:|---:|
+| 16 ranges: `±10^[-20, 0]`, `[1, 1e308]`, `[-10^15.6, 0]` | 3.2e6 | 0.5044 |
+| results in `[2^-8, 2^-6.8]` around zeros of every binade up to `2^41` (worst case of the double-double path) | 1.0e7 | 0.5198 |
+| 2000 neighbours on both sides of the positive zero and the 16 negative zeros above `-16` | 6.8e4 | 0.5000 |
+| up to 300 inputs closest to a negative zero in each binade from `2^4` | 1.0e4 | 0.5000 |
+| 4 neighbours on both sides of negative integers up to `2^51` | 1.0e3 | 0.4995 |
+
+`f32` was checked exhaustively: of the 3 388 997 631 finite inputs that are not poles, none is
+rounded differently from the exact value (maximum `0.5000 ULP`).
+
+Not executed: the AVX-512 level, for which no host was available. It runs the same operations and is
+covered by the per-level bit-identity test wherever the tests run on such a CPU.
+
+An informal timing on one core of an i9-13900HX (AVX2, not under the benchmark protocol): 11 to 26 ns
+per element for uniform input of either sign, against 29 to 47 ns for `scipy.special.psi` on the same
+ranges away from `[-8, 8]`, and about 0.7 µs per element when every lane is next to a zero.
+
+# The original finding: the xsf algorithm has no ULP bound for `x < 0`
+
+## Why it was held back
 
 The issue asks for a port of xsf's `cephes/psi.h` with "a ULP bound against MPFR (`mpfr_digamma`)
 ... including near the poles at non-positive integers and near the positive root (x ≈ 1.4616)".
@@ -77,7 +127,7 @@ from below and not from above, and the negative zeros are not fine.
 Special values of the xsf algorithm, for whoever picks this up: `ψ(+0) = -inf`, `ψ(-0) = +inf`,
 `ψ(negative integer) = NaN`, `ψ(+inf) = +inf`, `ψ(-inf) = NaN`, `ψ(NaN) = NaN`.
 
-## Options (a decision for the maintainers, not for the porting agent)
+## Options that were considered
 
 1. **Ship the xsf algorithm as is, with a stated accuracy that is not a ULP bound for `x < 0`.**
    This is what SciPy delivers (measured above); PyTorch and JAX were not measured. It cannot be stated as a fixed absolute bound
@@ -98,8 +148,8 @@ Special values of the xsf algorithm, for whoever picks this up: `ψ(+0) = -inf`,
    make `x < 0` return NaN, if tenferro's AD rule for `lgamma` only needs positive arguments.
    Changes what tenferro can differentiate.
 
-No option is chosen here. What the data does support: 4 is shippable today with a true ULP bound;
-2 is a small change with a partial bound; only 3 gives the family's bar for all real `x`.
+Option 3 was chosen: `lgamma` is defined for negative non-integers, so its derivative needs `digamma`
+there, and only 3 gives the family's bar for all real `x`.
 
 ## Provenance
 
