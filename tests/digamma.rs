@@ -366,6 +366,48 @@ fn extreme_magnitudes_match_mpfr() {
     assert_eq!(run1(ops64::digamma, &[-5e-324]), [f64::INFINITY]);
 }
 
+/// The MPFR comparison distinguishes opposite-signed infinities, and `digamma` overflows with the
+/// matching sign on both sides of zero in both dtypes.
+#[test]
+fn overflow_matches_mpfr_on_both_sides() {
+    let pos64 = f64::INFINITY.to_float();
+    let neg64 = f64::NEG_INFINITY.to_float();
+    assert_eq!(<f64 as UlpScalar>::ulp(f64::INFINITY, &pos64), 0.0);
+    assert_eq!(<f64 as UlpScalar>::ulp(f64::NEG_INFINITY, &neg64), 0.0);
+    assert!(<f64 as UlpScalar>::ulp(f64::INFINITY, &neg64) > F64_ULP);
+    assert!(<f64 as UlpScalar>::ulp(f64::NEG_INFINITY, &pos64) > F64_ULP);
+    let pos32 = f32::INFINITY.to_float();
+    let neg32 = f32::NEG_INFINITY.to_float();
+    assert_eq!(<f32 as UlpScalar>::ulp(f32::INFINITY, &pos32), 0.0);
+    assert_eq!(<f32 as UlpScalar>::ulp(f32::NEG_INFINITY, &neg32), 0.0);
+    assert!(<f32 as UlpScalar>::ulp(f32::INFINITY, &neg32) > F32_ULP);
+    assert!(<f32 as UlpScalar>::ulp(f32::NEG_INFINITY, &pos32) > F32_ULP);
+
+    let xs64 = [1e-310, 5e-324, -1e-310, -5e-324];
+    assert_eq!(
+        run1(ops64::digamma, &xs64),
+        [
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+            f64::INFINITY,
+            f64::INFINITY
+        ]
+    );
+    check::<f64>("overflow", ops64::digamma, &xs64, F64_ULP);
+
+    let xs32 = [1e-40, 1e-45, -1e-40, -1e-45];
+    assert_eq!(
+        run1(ops32::digamma, &xs32),
+        [
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+            f32::INFINITY,
+            f32::INFINITY
+        ]
+    );
+    check::<f32>("overflow", ops32::digamma, &xs32, F32_ULP);
+}
+
 /// Inputs that reach every path of the kernel in arbitrary lane combinations.
 fn mixed_inputs() -> Vec<f64> {
     let mut rng = Rng::new(0xabcd);
@@ -465,6 +507,89 @@ fn every_level_equals_the_scalar_reference() {
     }
 }
 
+/// The targeted pole, root and extreme cases checked against MPFR at every available SIMD level.
+#[cfg(feature = "simd")]
+#[test]
+fn every_level_matches_mpfr_on_targeted_cases() {
+    use common::levels::{apply32, apply64, levels};
+    use elem_simd_math::{f32x, f64x};
+    use fearless_simd::dispatch;
+
+    let mut xs64 = vec![
+        f64::from_bits(0xbfefffffffffffff),
+        f64::MAX,
+        f64::MIN,
+        f64::MIN_POSITIVE,
+        5e-324,
+        1e-310,
+        -5e-324,
+        -1e-310,
+        1.461_632_144_968_362_2,
+        -0.504_083_008_264_455_4,
+    ];
+    for &b in &CLOSEST_TO_A_ZERO {
+        let z = f64::from_bits(b);
+        xs64.extend(neighbours64(z, 1));
+    }
+    for z in [1.461_632_144_968_362_2, -0.504_083_008_264_455_4] {
+        xs64.extend(neighbours64(z, 2));
+    }
+    for n in [
+        1.0,
+        2.0,
+        3.0,
+        8.0,
+        716.0,
+        8_388_608.0,
+        4_503_599_627_370_496.0,
+    ] {
+        xs64.extend(neighbours64(-n, 1));
+    }
+    xs64.retain(|&x| x.is_finite() && !is_pole(x));
+
+    let mut xs32 = vec![
+        f32::from_bits(0xbf7fffff),
+        f32::from_bits(0xbf800001),
+        f32::MAX,
+        f32::MIN,
+        f32::MIN_POSITIVE,
+        1e-45,
+        1e-40,
+        -1e-45,
+        -1e-40,
+        1.461_632_1,
+        -0.504_083,
+    ];
+    for &b in &CLOSEST_TO_A_ZERO {
+        xs32.push(f64::from_bits(b) as f32);
+    }
+    for z in [1.461_632_1_f32, -0.504_083_f32] {
+        xs32.extend(neighbours32(z, 2));
+    }
+    for n in [1.0f32, 2.0, 3.0, 8.0, 716.0, 8_388_608.0] {
+        xs32.extend(neighbours32(-n, 1));
+    }
+    xs32.retain(|&x| x.is_finite() && !is_pole(x as f64));
+
+    let want64: Vec<Float> = xs64.iter().map(|&x| oracle(x)).collect();
+    let want32: Vec<Float> = xs32.iter().map(|&x| oracle(x)).collect();
+    for (name, level) in levels() {
+        let got64 = dispatch!(level, simd => apply64(simd, f64x::digamma::digamma, &xs64));
+        for (lane, ((&x, &got), want)) in xs64.iter().zip(&got64).zip(&want64).enumerate() {
+            common::assert_close("targeted f64", 0, lane, x, got, want, F64_ULP);
+        }
+        let got32 = dispatch!(level, simd => apply32(simd, f32x::digamma::digamma, &xs32));
+        for (lane, ((&x, &got), want)) in xs32.iter().zip(&got32).zip(&want32).enumerate() {
+            common::assert_close("targeted f32", 0, lane, x, got, want, F32_ULP);
+        }
+        println!(
+            "level {name}: {} f64 and {} f32 targeted MPFR cases within {F64_ULP}/{F32_ULP} ULP",
+            xs64.len(),
+            xs32.len()
+        );
+    }
+}
+
 /// Every `f32`: about ten CPU minutes in a release build, so not part of the gate.
 ///
 /// The `f64` kernel decides the rounding unless its value is within 4 `f64` ULP of a rounding
@@ -500,8 +625,13 @@ fn every_f32_matches_mpfr() {
                         assert_eq!(Some(got), low, "digamma({x:e})");
                     } else {
                         decided.fetch_add(1, Ordering::Relaxed);
-                        let ulp = <f32 as UlpScalar>::ulp(got, &oracle(x));
-                        assert!(ulp <= F32_ULP, "digamma({x:e}) = {got:e}: {ulp} ULP");
+                        let want = oracle(x);
+                        assert_eq!(
+                            got,
+                            want.to_f32(),
+                            "digamma({x:e}) = {got:e}, MPFR-rounded f32 is {:e}",
+                            want.to_f32()
+                        );
                     }
                 }
             });
