@@ -34,6 +34,7 @@
 pub mod bessel;
 pub mod common;
 pub mod constants;
+pub mod digamma;
 pub mod doubled;
 pub mod f32x;
 pub mod f64x;

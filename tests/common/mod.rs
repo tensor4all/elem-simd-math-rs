@@ -10,6 +10,9 @@
 
 #![allow(dead_code)]
 
+#[cfg(feature = "simd")]
+pub mod levels;
+
 use core::mem::MaybeUninit;
 
 use elem_simd_math::LengthMismatch;
@@ -182,6 +185,13 @@ pub fn read<T: Copy>(out: Vec<MaybeUninit<T>>) -> Vec<T> {
     out.into_iter()
         .map(|v| unsafe { v.assume_init() })
         .collect()
+}
+
+/// Runs a unary slice entry point over `xs`.
+pub fn run1<T: Copy>(op: UnaryOp<T>, xs: &[T]) -> Vec<T> {
+    let mut out = vec![MaybeUninit::uninit(); xs.len()];
+    op(xs, &mut out).unwrap();
+    read(out)
 }
 
 fn input<T: UlpScalar>(rng: &mut Rng, len: usize, lo: f64, hi: f64) -> Vec<T> {
