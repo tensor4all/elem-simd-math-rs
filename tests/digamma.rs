@@ -9,7 +9,7 @@
 
 mod common;
 
-use common::{assert_close, iterations, run1, Rng, UlpScalar, UnaryOp, LENS};
+use common::{iterations, run1, Rng, UlpScalar, UnaryOp, LENS};
 use elem_simd_math::{digamma::digamma, f32 as ops32, f64 as ops64};
 use rug::Float;
 
@@ -518,6 +518,7 @@ fn every_level_matches_mpfr_on_targeted_cases() {
     let mut xs64 = vec![
         f64::from_bits(0xbfefffffffffffff),
         f64::MAX,
+        f64::MIN,
         f64::MIN_POSITIVE,
         5e-324,
         1e-310,
@@ -550,18 +551,19 @@ fn every_level_matches_mpfr_on_targeted_cases() {
         f32::from_bits(0xbf7fffff),
         f32::from_bits(0xbf800001),
         f32::MAX,
+        f32::MIN,
         f32::MIN_POSITIVE,
         1e-45,
         1e-40,
         -1e-45,
         -1e-40,
         1.461_632_1,
-        -0.504_083_0,
+        -0.504_083,
     ];
     for &b in &CLOSEST_TO_A_ZERO {
         xs32.push(f64::from_bits(b) as f32);
     }
-    for z in [1.461_632_1_f32, -0.504_083_0_f32] {
+    for z in [1.461_632_1_f32, -0.504_083_f32] {
         xs32.extend(neighbours32(z, 2));
     }
     for n in [1.0f32, 2.0, 3.0, 8.0, 716.0, 8_388_608.0] {
@@ -574,11 +576,11 @@ fn every_level_matches_mpfr_on_targeted_cases() {
     for (name, level) in levels() {
         let got64 = dispatch!(level, simd => apply64(simd, f64x::digamma::digamma, &xs64));
         for (lane, ((&x, &got), want)) in xs64.iter().zip(&got64).zip(&want64).enumerate() {
-            assert_close("targeted f64", 0, lane, x, got, want, F64_ULP);
+            common::assert_close("targeted f64", 0, lane, x, got, want, F64_ULP);
         }
         let got32 = dispatch!(level, simd => apply32(simd, f32x::digamma::digamma, &xs32));
         for (lane, ((&x, &got), want)) in xs32.iter().zip(&got32).zip(&want32).enumerate() {
-            assert_close("targeted f32", 0, lane, x, got, want, F32_ULP);
+            common::assert_close("targeted f32", 0, lane, x, got, want, F32_ULP);
         }
         println!(
             "level {name}: {} f64 and {} f32 targeted MPFR cases within {F64_ULP}/{F32_ULP} ULP",
